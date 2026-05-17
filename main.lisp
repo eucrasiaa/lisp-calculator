@@ -1,17 +1,45 @@
-(let ((a 10))
-  ; a => 10
-  (decf a) ; a => 9
-  (decf a 10) ; a=>-1
-  (incf a) ; a => 0
-  (incf a 10) ; a => 10
-  a
-  )
+; (let ((a 10))
+;   ; a => 10
+;   (decf a) ; a => 9
+;   (decf a 10) ; a=>-1
+;   (incf a) ; a => 0
+;   (incf a 10) ; a => 10
+;   a
+;   )
 
+
+
+(defun print_err_index(source index errmsg &optional (amtprint 20))
+  (let (
+    (start (max 0 (- index amtprint)))
+    (end (min (length source) (+ index amtprint)))
+  );let def end
+  (let (
+      (excerpt (subseq source start end))
+      ( printind (- index start 1)) ; local offset for ^, and -1 because 0 indexed
+          (pointer_line "")
+      ); let def end
+ 
+      (dotimes (i printind)
+        (setq pointer_line (concatenate 'string pointer_line " ")))
+      (setq pointer_line (concatenate 'string pointer_line "^"))
+      (setq errmsg (format nil "~A at: ~A" errmsg index))
+      ; now all set, format
+      (format nil "Error: ~A~%~A~%~A~%" 
+                errmsg 
+                excerpt 
+                pointer_line)
+    );let context end
+  );let context end
+)
+(print_err_index "1234567890abcdefghi" 9 "woah. too many 9s")
 
 (defun tokenize (str)
   (let ((len (length str))
         (tokens (list))
-        (i 0))
+        (i 0)
+        (paren_tally 0)
+        )
     (print str) ; input
     ;(print len) ; length of input
     ;(print tokens) ; working tokens decypered
@@ -41,6 +69,19 @@
                                        ; (push (intern (string (consume))) tokens)
                                        ; for numbers. looks at firt to see a number. then keeps peeking until no number (eg, multi-digit values)
                                        )
+                ((member c '(#\( #\))) 
+                      (cond
+                        ((char= c #\()
+                          (prog1 (push (intern (string (consume))) tokens) (incf paren_tally))
+                        )
+                        ((char= c #\))
+                          (prog1 (push (intern (string (consume))) tokens) 
+                            (when (= (decf paren_tally) -1)
+                              (error (print_err_index str i "Unexpected closing parenthesis"))
+                            ))
+                        )
+                      );cond end
+                    ); parencheck
                 ((digit-char-p c) ; digit-char-p -> checks char, converts to number/nil!  see als: digit-char, which is number->char
                  (let(
                       (num-str   ;num-str = all written chars
@@ -65,11 +106,17 @@
                 );cond end
               ); let end
             ) ; loop end
-      (nreverse tokens)
+      (if (= paren_tally 0)
+        (prog1
+         (nreverse tokens)
+         (print paren_tally)
+        )
+        (error "mismatched parenthesis!")
+      )
       ) ;labels end
     ); let end
   ); end of funct
-(tokenize "1 +2-4+5")
+(tokenize "1()) +2-4+5")
 
 
 (defun parse-tokens (tokens)
